@@ -15,7 +15,7 @@ from app.models import AnomalyEvent, Machine, MaintenanceRecord, Prediction, Pro
 from app.services.analytics import energy, quality
 from app.services.analytics import production as prod
 from app.services.analytics.filters import AnalyticsFilter, data_range
-from app.services.scoring_service import active_model
+from app.services.scoring_service import CURRENT_WINDOW, active_model, current_predictions
 
 
 @dataclass
@@ -40,12 +40,18 @@ def resolve_period(db: Session, question: str) -> tuple[AnalyticsFilter, str]:
     lo, hi = data_range(db)
     hi = hi or date.today()
     q = question.lower()
-    if "this week" in q or "last 7 days" in q or "past week" in q:
+    # "Today" is the last day with data: the demo dataset ends before the real calendar date.
+    if re.search(r"\b(today|yesterday|last (day|shift))\b", q):
+        return AnalyticsFilter(hi, hi), f"{hi:%b %d, %Y} (latest day of data)"
+    if re.search(r"\b(this|last|past|previous) week\b|\b(last|past) 7 days\b|\bweekly\b", q):
         return AnalyticsFilter(hi - timedelta(days=6), hi), "the last 7 days of data"
-    if "this month" in q or "month" in q:
+    if re.search(r"\b(last|previous) month\b", q):
+        end = hi.replace(day=1) - timedelta(days=1)
+        return AnalyticsFilter(end.replace(day=1), end), f"{end:%B %Y}"
+    if re.search(r"\b(this month|month to date|mtd|monthly)\b|\bmonth\b", q):
         start = hi.replace(day=1)
         return AnalyticsFilter(start, hi), f"{start:%B %Y} (month to date)"
-    if "quarter" in q or "90 days" in q:
+    if re.search(r"\bquarter\b|\b90 days\b|\b3 months\b", q):
         return AnalyticsFilter(hi - timedelta(days=89), hi), "the last 90 days of data"
     return AnalyticsFilter(hi - timedelta(days=29), hi), "the last 30 days of data"
 
@@ -77,15 +83,15 @@ def _latest_risks(db: Session) -> list[tuple[Prediction, Machine]]:
     model = active_model(db)
     if not model:
         return []
-    sub = (select(Prediction.machine_id, func.max(Prediction.predicted_at).label("t")).where(Prediction.model_id == model.id)
-           .group_by(Prediction.machine_id).subquery())
-    return db.execute(select(Prediction, Machine).join(sub, (sub.c.machine_id == Prediction.machine_id) & (sub.c.t == Prediction.predicted_at))
-                      .join(Machine).where(Prediction.model_id == model.id).order_by(Prediction.probability.desc())).all()
+    current = current_predictions(db, model)
+    machines = {m.id: m for m in db.execute(select(Machine)).scalars()}
+    pairs = [(p, machines[mid]) for mid, p in current.items() if mid in machines]
+    return sorted(pairs, key=lambda pm: pm[0].probability, reverse=True)
 
 
 def failure_risk(db: Session, question: str) -> Context:
     rows = _latest_risks(db)
-    ctx = Context("failure_risk", "Machine failure risk", {"label": "latest condition snapshot per machine"})
+    ctx = Context("failure_risk", "Machine failure risk", {"label": f"highest score in each machine's last {CURRENT_WINDOW} condition snapshots"})
     if not rows:
         ctx.answer = "No failure-risk predictions are available. Train the model and run scoring first."
         return ctx
@@ -96,7 +102,7 @@ def failure_risk(db: Session, question: str) -> Context:
     ctx.fact(f"Top drivers for {top_m.code}", factors or "n/a", "model explanation (occlusion)")
     ctx.recommendations = [p.recommended_action for p, _ in rows[:3] if p.risk_level != "low"] or ["No machine is above the low-risk band; continue routine maintenance."]
     ctx.answer = (f"{top_m.code} ({top_m.name}) has the highest model risk score at {top_p.probability:.0%} ({top_p.risk_level} risk), "
-                  f"mainly driven by {factors}. This is a model estimate from the latest synthetic condition snapshot, not a confirmed failure.")
+                  f"mainly driven by {factors}. This is a model estimate from recent synthetic condition snapshots, not a confirmed failure.")
     ctx.links = [{"label": f"Open {top_m.code}", "href": f"/machines/{top_m.id}"}, {"label": "Predictive maintenance", "href": "/maintenance"}]
     return ctx
 

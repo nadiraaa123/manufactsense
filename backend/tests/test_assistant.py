@@ -55,3 +55,24 @@ def test_llm_failure_falls_back(db, monkeypatch):
     monkeypatch.setattr(llm, "generate", boom)
     res = answer(db, "Summarize the operational performance this week.")
     assert res["mode"] == "rule_based" and "TimeoutError" in res["llm_error"]
+
+
+@pytest.mark.parametrize("question,days", [
+    ("Why did production fall last week?", 7),
+    ("Summarize this week", 7),
+    ("How did we do today?", 1),
+    ("Compare energy over the last quarter", 90),
+    ("What are the top downtime causes?", 30),
+])
+def test_resolve_period(db, question, days):
+    from app.services.ai_assistant.context import resolve_period
+    f, label = resolve_period(db, question)
+    assert (f.end - f.start).days + 1 == days, label
+
+
+def test_resolve_last_month_is_previous_calendar_month(db):
+    from app.services.ai_assistant.context import resolve_period
+    from app.services.analytics.filters import data_range
+    _, hi = data_range(db)
+    f, _ = resolve_period(db, "What was the OEE last month?")
+    assert f.end < hi.replace(day=1) and f.start.day == 1 and f.end.month == f.start.month

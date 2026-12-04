@@ -16,7 +16,7 @@ export interface Series {
 }
 
 interface Props {
-  data: Record<string, unknown>[];
+  data: readonly object[];
   series: Series[];
   xKey?: string;
   height?: number;
@@ -31,7 +31,7 @@ export function TimeSeriesChart({ data, series, xKey = "date", height = 260, yFo
   return (
     <div role="img" aria-label={ariaLabel} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%">
+        <ComposedChart data={data as Record<string, unknown>[]} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="20%">
           <CartesianGrid vertical={false} strokeDasharray="0" />
           <XAxis dataKey={xKey} {...AXIS} tickFormatter={(v: string) => shortDate(v)} minTickGap={24} />
           <YAxis {...AXIS} width={52} tickFormatter={yFormat} domain={yDomain} />

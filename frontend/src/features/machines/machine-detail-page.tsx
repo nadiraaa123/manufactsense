@@ -99,7 +99,7 @@ export function MachineDetailPage() {
             {readings.error ? <ErrorState message={readings.error} onRetry={readings.reload} /> : !readings.data ? <ChartSkeleton height={280} /> : readings.data.rows.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted">No readings in this period (machine may be under maintenance).</p>
             ) : (
-              <TimeSeriesChart ariaLabel={`${METRICS[metric].label} over time`} data={readings.data.rows as unknown as Record<string, unknown>[]} xKey="recorded_at" height={280}
+              <TimeSeriesChart ariaLabel={`${METRICS[metric].label} over time`} data={readings.data.rows} xKey="recorded_at" height={280}
                 series={[{ key: metric, label: METRICS[metric].label, color: metric === "risk_probability" ? SERIES[1] : SERIES[0] }]}
                 yFormat={(v) => metric === "risk_probability" ? fmtPct(v, 0) : fmtNum(v, 1)} tooltipFormat={(v) => METRICS[metric].fmt(v)} yDomain={metric === "risk_probability" ? [0, 1] : ["auto", "auto"]}
                 reference={metric === "temp_diff_k" ? { y: 8.6, label: "8.6 K" } : undefined} />
@@ -111,7 +111,7 @@ export function MachineDetailPage() {
       <Card className="mt-4">
         <CardHeader title="Daily performance" description="OEE and availability for this machine" info={INFO.oee} />
         <CardBody>
-          <TimeSeriesChart ariaLabel="Machine OEE and availability over time" data={detail.data.performance_trend as unknown as Record<string, unknown>[]} height={220}
+          <TimeSeriesChart ariaLabel="Machine OEE and availability over time" data={detail.data.performance_trend} height={220}
             series={[{ key: "oee", label: "OEE", color: SERIES[0] }, { key: "availability", label: "Availability", color: SERIES[1] }, { key: "quality", label: "Quality", color: NEUTRAL, dashed: true }]}
             yFormat={(v) => fmtPct(v, 0)} tooltipFormat={(v) => fmtPct(v)} yDomain={["auto", 1]} />
         </CardBody>
