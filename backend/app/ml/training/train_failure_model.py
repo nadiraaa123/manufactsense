@@ -50,18 +50,18 @@ class TrainingResult:
     report: dict
 
 
-def candidate_models(pos_weight: float) -> dict[str, Pipeline]:
+def candidate_models(pos_weight: float, n_trees: int = 400) -> dict[str, Pipeline]:
     return {
         "logistic_regression": Pipeline([
             ("scale", StandardScaler()),
             ("clf", LogisticRegression(class_weight="balanced", max_iter=2000, C=1.0, random_state=SEED)),
         ]),
         "random_forest": Pipeline([
-            ("clf", RandomForestClassifier(n_estimators=400, min_samples_leaf=2, class_weight="balanced_subsample",
+            ("clf", RandomForestClassifier(n_estimators=n_trees, min_samples_leaf=2, class_weight="balanced_subsample",
                                            n_jobs=-1, random_state=SEED)),
         ]),
         "xgboost": Pipeline([
-            ("clf", XGBClassifier(n_estimators=400, max_depth=4, learning_rate=0.05, subsample=0.9, colsample_bytree=0.9,
+            ("clf", XGBClassifier(n_estimators=n_trees, max_depth=4, learning_rate=0.05, subsample=0.9, colsample_bytree=0.9,
                                   scale_pos_weight=pos_weight, eval_metric="aucpr", n_jobs=4, random_state=SEED)),
         ]),
     }
@@ -131,7 +131,8 @@ def eda_summary(df: pd.DataFrame) -> dict:
     return summary
 
 
-def train(df: pd.DataFrame, artifacts_dir: Path, dataset_label: str = "AI4I 2020") -> TrainingResult:
+def train(df: pd.DataFrame, artifacts_dir: Path, dataset_label: str = "AI4I 2020", quick: bool = False) -> TrainingResult:
+    """quick=True trains smaller ensembles on the engineered feature set only (used by tests)."""
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     df = df.copy()
     df[TARGET] = df[TARGET].astype(bool)
@@ -143,8 +144,9 @@ def train(df: pd.DataFrame, artifacts_dir: Path, dataset_label: str = "AI4I 2020
 
     results: dict[str, dict] = {}
     fitted: dict[str, Pipeline] = {}
-    for variant, columns in (("engineered", MODEL_FEATURES), ("raw_only", ["type_code", *NUMERIC_RAW])):
-        for name, model in candidate_models(pos_weight).items():
+    variants = [("engineered", MODEL_FEATURES)] + ([] if quick else [("raw_only", ["type_code", *NUMERIC_RAW])])
+    for variant, columns in variants:
+        for name, model in candidate_models(pos_weight, 50 if quick else 400).items():
             key = name if variant == "engineered" else f"{name}__raw_only"
             log.info("Cross-validating %s", key)
             oof = cross_val_predict(clone(model), X_train[columns], y_train, cv=cv, method="predict_proba")[:, 1]
@@ -165,7 +167,7 @@ def train(df: pd.DataFrame, artifacts_dir: Path, dataset_label: str = "AI4I 2020
     best = max(engineered_keys, key=lambda k: (results[k]["cv"]["f2"], results[k]["cv"]["pr_auc"]))
     best_model = fitted[best]
     columns = results[best]["features"]
-    perm = permutation_importance(best_model, X_test[columns], y_test, scoring="average_precision", n_repeats=10,
+    perm = permutation_importance(best_model, X_test[columns], y_test, scoring="average_precision", n_repeats=3 if quick else 10,
                                   random_state=SEED, n_jobs=1)
     importance = sorted(
         [{"feature": c, "label": FEATURE_LABELS[c], "importance": round(float(m), 4), "std": round(float(s), 4)}
