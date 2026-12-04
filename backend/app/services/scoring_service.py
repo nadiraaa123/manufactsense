@@ -105,21 +105,41 @@ def run_anomaly_detection(db: Session) -> dict:
     return counts
 
 
+CURRENT_WINDOW = 3  # most recent shift readings considered for "current" risk (one production day)
+
+
+def current_predictions(db: Session, model_row: MLModel | None) -> dict[int, Prediction]:
+    """Current risk per machine = highest-scoring of its last CURRENT_WINDOW predictions.
+
+    Single per-shift snapshots are noisy; one day of readings is used so a risky shift is not
+    hidden by a calmer one that follows. The same rule drives machine status, so the status badge
+    and the risk shown next to it always agree.
+    """
+    if not model_row:
+        return {}
+    ranked = (select(Prediction.id, Prediction.machine_id,
+                     func.row_number().over(partition_by=Prediction.machine_id, order_by=Prediction.predicted_at.desc()).label("rn"))
+              .where(Prediction.model_id == model_row.id).subquery())
+    recent = db.execute(select(Prediction).join(ranked, ranked.c.id == Prediction.id).where(ranked.c.rn <= CURRENT_WINDOW)).scalars().all()
+    out: dict[int, Prediction] = {}
+    for pred in recent:
+        cur = out.get(pred.machine_id)
+        if cur is None or pred.probability > cur.probability:
+            out[pred.machine_id] = pred
+    return out
+
+
 def update_statuses(db: Session, model_row: MLModel | None) -> dict[str, str]:
     """Derive current status: open maintenance > high risk (critical) > medium risk or recent high anomaly (warning)."""
     machines = db.execute(select(Machine)).scalars().all()
     latest_reading_at = db.execute(select(func.max(MachineReading.recorded_at))).scalar()
     org_id = db.execute(text("SELECT id FROM organizations ORDER BY id LIMIT 1")).scalar()
+    current = current_predictions(db, model_row)
     statuses = {}
     for m in machines:
         open_job = db.execute(select(MaintenanceRecord.id).where(MaintenanceRecord.machine_id == m.id,
                                                                   MaintenanceRecord.ended_at.is_(None))).first()
-        latest_pred = None
-        if model_row:
-            # Peak risk over the most recent day (last 3 shift readings) — less noisy than a single snapshot.
-            recent = db.execute(select(Prediction).where(Prediction.machine_id == m.id, Prediction.model_id == model_row.id)
-                                .order_by(Prediction.predicted_at.desc()).limit(3)).scalars().all()
-            latest_pred = max(recent, key=lambda p: p.probability) if recent else None
+        latest_pred = current.get(m.id)
         recent_high = None
         if latest_reading_at:
             recent_high = db.execute(select(AnomalyEvent.id).where(

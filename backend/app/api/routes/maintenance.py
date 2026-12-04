@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.ml.inference.failure_predictor import get_predictor
 from app.models import Machine, MLModel, Prediction, ProductionLine
 from app.schemas.maintenance import PredictRequest
-from app.services.scoring_service import active_model, score_all
+from app.services.scoring_service import CURRENT_WINDOW, active_model, current_predictions, score_all
 
 router = APIRouter(prefix="/maintenance", tags=["predictive maintenance"])
 
@@ -18,11 +18,9 @@ def latest_predictions(db: DbSession, user: CurrentUser) -> dict:
     model = active_model(db)
     if not model:
         return {"model": None, "rows": [], "message": "No trained model registered. Run `python -m scripts.train_model`."}
-    sub = (select(Prediction.machine_id, func.max(Prediction.predicted_at).label("t")).where(Prediction.model_id == model.id)
-           .group_by(Prediction.machine_id).subquery())
-    rows = db.execute(select(Prediction, Machine, ProductionLine).join(sub, (sub.c.machine_id == Prediction.machine_id) & (sub.c.t == Prediction.predicted_at))
-                      .join(Machine, Machine.id == Prediction.machine_id).join(ProductionLine, ProductionLine.id == Machine.line_id)
-                      .where(Prediction.model_id == model.id).order_by(Prediction.probability.desc())).all()
+    current = current_predictions(db, model)
+    meta = {m.id: (m, line) for m, line in db.execute(select(Machine, ProductionLine).join(ProductionLine, ProductionLine.id == Machine.line_id))}
+    rows = sorted(((p, *meta[mid]) for mid, p in current.items() if mid in meta), key=lambda r: r[0].probability, reverse=True)
     peak_sub = (select(Prediction.machine_id, func.max(Prediction.probability).label("peak"), func.count().label("n"),
                        func.sum(case((Prediction.risk_level == "high", 1), else_=0)).label("high_count"))
                 .where(Prediction.model_id == model.id).group_by(Prediction.machine_id))
@@ -35,7 +33,8 @@ def latest_predictions(db: DbSession, user: CurrentUser) -> dict:
                   "peak_probability_30d": peaks[m.id].peak if m.id in peaks else None,
                   "high_risk_readings_30d": int(peaks[m.id].high_count or 0) if m.id in peaks else 0}
                  for p, m, line in rows],
-        "disclaimer": "A prediction is a model risk score from the latest synthetic condition snapshot — not a confirmed failure.",
+        "current_window_readings": CURRENT_WINDOW,
+        "disclaimer": f"Current risk is the highest model score among each machine's last {CURRENT_WINDOW} synthetic condition snapshots (one production day). It is a risk score, not a confirmed failure.",
     }
 
 

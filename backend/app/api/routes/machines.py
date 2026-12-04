@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import CurrentUser, DateFilter, DbSession, Filter, filter_echo
 from app.models import AnomalyEvent, Machine, MachineEvent, MachineReading, MaintenanceRecord, Prediction, ProductionLine
 from app.services.analytics import production as prod
-from app.services.scoring_service import active_model
+from app.services.scoring_service import active_model, current_predictions
 
 router = APIRouter(prefix="/machines", tags=["machines"])
 
@@ -20,14 +20,7 @@ def _reading_dict(r: MachineReading | None) -> dict | None:
 
 
 def _latest_predictions(db) -> dict[int, Prediction]:
-    model = active_model(db)
-    if not model:
-        return {}
-    sub = (select(Prediction.machine_id, func.max(Prediction.predicted_at).label("t"))
-           .where(Prediction.model_id == model.id).group_by(Prediction.machine_id).subquery())
-    rows = db.execute(select(Prediction).join(sub, (sub.c.machine_id == Prediction.machine_id) & (sub.c.t == Prediction.predicted_at))
-                      .where(Prediction.model_id == model.id)).scalars().all()
-    return {p.machine_id: p for p in rows}
+    return current_predictions(db, active_model(db))
 
 
 @router.get("")

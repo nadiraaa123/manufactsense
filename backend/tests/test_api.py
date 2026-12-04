@@ -197,3 +197,26 @@ def test_notifications(client, admin_headers):
         assert client.post(f"{API}/notifications/{nid}/read", headers=admin_headers).json()["is_read"] is True
     assert client.post(f"{API}/notifications/read-all", headers=admin_headers).status_code == 200
     assert client.get(f"{API}/notifications", headers=admin_headers).json()["unread"] == 0
+
+
+def test_status_agrees_with_displayed_risk(client, admin_headers):
+    """The risk shown next to a machine must be the one that drove its status (no 'Critical' beside 'Low risk')."""
+    rows = client.get("/api/v1/machines", headers=admin_headers).json()["rows"]
+    for r in rows:
+        if r["status"] == "critical":
+            assert r["risk"]["risk_level"] == "high", r["code"]
+        if r["status"] == "normal" and r["risk"]:
+            assert r["risk"]["risk_level"] == "low", r["code"]
+    preds = {p["machine_id"]: p for p in client.get("/api/v1/maintenance/predictions", headers=admin_headers).json()["rows"]}
+    for r in rows:
+        if r["risk"]:
+            assert preds[r["id"]]["probability"] == r["risk"]["probability"]
+
+
+def test_anomaly_counts_follow_line_filter(client, admin_headers):
+    all_ = client.get("/api/v1/anomalies", headers=admin_headers, params={"page_size": 200}).json()
+    line_id = client.get("/api/v1/meta/context", headers=admin_headers).json()["lines"][0]["id"]
+    one = client.get("/api/v1/anomalies", headers=admin_headers, params={"line_id": line_id, "page_size": 200}).json()
+    assert sum(c["count"] for c in one["counts"]) == one["total"]
+    assert sum(c["count"] for c in all_["counts"]) == all_["total"]
+    assert one["total"] <= all_["total"]

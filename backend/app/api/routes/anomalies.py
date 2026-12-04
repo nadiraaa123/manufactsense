@@ -33,11 +33,17 @@ def list_anomalies(db: DbSession, user: CurrentUser, f: Filter,
                    domain: str | None = None, severity: Literal["low", "medium", "high"] | None = None,
                    status: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200)) -> dict:
     lo, hi = datetime.combine(f.start, time.min, UTC), datetime.combine(f.end + timedelta(days=1), time.min, UTC)
-    stmt = select(AnomalyEvent, Machine).join(Machine).where(AnomalyEvent.observed_at >= lo, AnomalyEvent.observed_at < hi)
+    scope = [AnomalyEvent.observed_at >= lo, AnomalyEvent.observed_at < hi]
     if f.machine_id:
-        stmt = stmt.where(AnomalyEvent.machine_id == f.machine_id)
+        scope.append(AnomalyEvent.machine_id == f.machine_id)
     if f.line_id:
-        stmt = stmt.where(Machine.line_id == f.line_id)
+        scope.append(Machine.line_id == f.line_id)
+    # Counts and timeline follow the scope (period, line, machine) but not the list-only filters below.
+    by_domain = db.execute(select(AnomalyEvent.domain, AnomalyEvent.severity, func.count()).join(Machine).where(*scope)
+                           .group_by(AnomalyEvent.domain, AnomalyEvent.severity)).all()
+    timeline = db.execute(select(func.date(AnomalyEvent.observed_at).label("d"), func.count()).join(Machine).where(*scope)
+                          .group_by("d").order_by("d")).all()
+    stmt = select(AnomalyEvent, Machine).join(Machine).where(*scope)
     if domain:
         stmt = stmt.where(AnomalyEvent.domain == domain)
     if severity:
@@ -46,12 +52,6 @@ def list_anomalies(db: DbSession, user: CurrentUser, f: Filter,
         stmt = stmt.where(AnomalyEvent.status == status)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar()
     rows = db.execute(stmt.order_by(AnomalyEvent.observed_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
-    by_domain = db.execute(select(AnomalyEvent.domain, AnomalyEvent.severity, func.count()).join(Machine)
-                           .where(AnomalyEvent.observed_at >= lo, AnomalyEvent.observed_at < hi)
-                           .group_by(AnomalyEvent.domain, AnomalyEvent.severity)).all()
-    timeline = db.execute(select(func.date(AnomalyEvent.observed_at).label("d"), func.count()).join(Machine)
-                          .where(AnomalyEvent.observed_at >= lo, AnomalyEvent.observed_at < hi)
-                          .group_by("d").order_by("d")).all()
     return {
         "filter": filter_echo(f), "total": total, "page": page, "page_size": page_size,
         "rows": [{"id": a.id, "machine_id": m.id, "machine_code": m.code, "machine_name": m.name, "domain": a.domain,

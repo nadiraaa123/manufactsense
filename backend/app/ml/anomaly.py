@@ -81,12 +81,27 @@ def detect(df: pd.DataFrame, features: dict, contamination: float, domain_of) ->
     return pd.DataFrame(rows)
 
 
+RATE_FEATURES = {"idle_kwh_share", "defect_rate"}
+
+
+def fmt_value(v: float, feature: str = "") -> str:
+    """Human-readable number: rates as %, large values as integers, otherwise up to 2 decimals."""
+    v = float(v)
+    if feature in RATE_FEATURES:
+        return f"{v:.1%}"
+    if abs(v) < 10:
+        return f"{v:,.2f}"
+    if abs(v) >= 100:
+        return f"{v:,.0f}"
+    return f"{v:,.1f}"
+
+
 def explain(drivers: list[str], feats: dict, labels: dict) -> str:
     parts = []
     for d in drivers:
         f = feats[d]
         direction = "above" if f["z"] > 0 else "below"
-        parts.append(f"{labels[d]} {f['value']:,} vs a typical {f['baseline']:,} ({abs(f['z']):.1f} robust SD {direction} this machine's norm)")
+        parts.append(f"{labels[d]} {fmt_value(f['value'], d)} vs a typical {fmt_value(f['baseline'], d)} ({abs(f['z']):.1f} robust SD {direction} this machine's norm)")
     return "Deviation from this machine's normal pattern: " + "; ".join(parts) + "."
 
 
