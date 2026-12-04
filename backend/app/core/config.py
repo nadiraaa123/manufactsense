@@ -2,7 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -17,7 +17,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://manusense:manusense@localhost:5432/manusense"
 
-    jwt_secret_key: str = Field(default="change-me-in-env", min_length=8)
+    # No default on purpose: a guessable signing key would let anyone forge tokens.
+    jwt_secret_key: str = Field(min_length=32)
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 480
 
@@ -34,6 +35,14 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 10
     allow_registration: bool = True
+    demo_user_password: str = ""  # empty = public demo password (local use only)
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def _reject_placeholder_secret(cls, v: str) -> str:
+        if v.lower().startswith(("replace-with", "change-me", "changeme", "your-secret")):
+            raise ValueError("JWT_SECRET_KEY is a placeholder. Run `python -m scripts.init_env` or set a random value of 32+ characters.")
+        return v
 
     @property
     def cors_origin_list(self) -> list[str]:

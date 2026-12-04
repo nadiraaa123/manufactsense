@@ -118,3 +118,16 @@ def test_ai4i_column_aliases():
 
 def test_power_formula_matches_ai4i_definition():
     assert 40 * 1500 * 2 * math.pi / 60 == pytest.approx(6283.2, rel=1e-4)
+
+
+def test_settings_reject_placeholder_and_short_jwt_secrets(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+    for bad in ("replace-with-a-long-random-string-xxxxxxxxxxxxxxxx", "short"):
+        monkeypatch.setenv("JWT_SECRET_KEY", bad)
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None)
+    monkeypatch.setenv("JWT_SECRET_KEY", "k" * 40)
+    assert Settings(_env_file=None).jwt_secret_key == "k" * 40

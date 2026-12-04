@@ -28,7 +28,8 @@ DEMO_USERS = [
     ("analyst@manusense.demo", "Jordan Analyst", "analyst"),
     ("viewer@manusense.demo", "Riley Viewer", "viewer"),
 ]
-DEMO_PASSWORD = "ManuSense!2026"
+# Public demo credential for local use. Set DEMO_USER_PASSWORD before seeding any shared/hosted copy.
+DEMO_PASSWORD = get_settings().demo_user_password or "ManuSense!2026"
 
 TABLES_IN_DELETE_ORDER = [
     "notifications", "predictions", "anomaly_events", "ml_models", "dataset_imports", "quality_defects",
@@ -147,7 +148,8 @@ def main() -> int:
         db.commit()
     log.info("AI4I observations: %s", n_ai4i)
     log.info("Synthetic records: %s", counts)
-    log.info("Demo users: %s (password: %s)", ", ".join(u[0] for u in DEMO_USERS), DEMO_PASSWORD)
+    log.info("Demo users: %s (password: %s)", ", ".join(u[0] for u in DEMO_USERS),
+             "from DEMO_USER_PASSWORD" if get_settings().demo_user_password else DEMO_PASSWORD)
     log.info("Done in %.1fs", time.time() - t0)
     return 0
 

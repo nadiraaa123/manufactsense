@@ -18,6 +18,8 @@ const DEMO_ACCOUNTS = [
   { email: "viewer@manusense.demo", role: "Viewer", note: "read-only" },
 ];
 export const DEMO_PASSWORD = "ManuSense!2026";
+/** Hide the demo-credentials panel on shared deployments: NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=false. */
+const SHOW_DEMO_ACCOUNTS = process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS !== "false";
 
 function safeNext(next: string | null): string {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
@@ -118,7 +120,7 @@ export function LoginForm() {
         </button>
       </p>
 
-      {mode === "login" && (
+      {mode === "login" && SHOW_DEMO_ACCOUNTS && (
         <div className="mt-6 rounded-lg border border-border bg-subtle/60 p-3">
           <p className="text-xs font-medium text-ink-2">Demo accounts · password <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px]">{DEMO_PASSWORD}</code></p>
           <ul className="mt-2 space-y-1">
@@ -127,10 +129,10 @@ export function LoginForm() {
                 <button
                   type="button"
                   onClick={() => { loginForm.setValue("email", a.email); loginForm.setValue("password", DEMO_PASSWORD); loginForm.clearErrors(); }}
-                  className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs hover:bg-surface"
+                  className="flex w-full flex-wrap items-center justify-between gap-x-3 rounded px-2 py-1 text-left text-xs hover:bg-surface"
                 >
                   <span className="font-mono text-ink-2">{a.email}</span>
-                  <span className="text-muted">{a.role} · {a.note}</span>
+                  <span className="whitespace-nowrap text-muted">{a.role} · {a.note}</span>
                 </button>
               </li>
             ))}

@@ -13,7 +13,7 @@ from app.services.scoring_service import CURRENT_WINDOW, active_model, current_p
 router = APIRouter(prefix="/maintenance", tags=["predictive maintenance"])
 
 
-@router.get("/predictions", summary="Latest failure-risk prediction per machine")
+@router.get("/predictions", summary="Current failure risk per machine (peak of its last 3 condition snapshots)")
 def latest_predictions(db: DbSession, user: CurrentUser) -> dict:
     model = active_model(db)
     if not model:

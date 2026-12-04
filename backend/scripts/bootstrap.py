@@ -1,4 +1,4 @@
-"""One-shot setup: migrate → seed → train → score.
+"""One-shot setup: .env (if missing) → migrate → seed → train → score.
 
 Usage:  python -m scripts.bootstrap [--skip-training]
 """
@@ -16,6 +16,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-training", action="store_true", help="Reuse an existing model artifact")
     args = parser.parse_args()
+    run("-m", "scripts.init_env")
     run("-m", "alembic", "upgrade", "head")
     run("-m", "scripts.seed", "--reset")
     if not args.skip_training:
