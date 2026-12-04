@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
 
     database_url: str = "postgresql+psycopg://manusense:manusense@localhost:5432/manusense"
+    # "queue" = normal connection pool (long-running server). "null" = open a connection per request and
+    # disable prepared statements: required behind a transaction-mode pooler such as Supabase port 6543
+    # when the API runs as serverless functions.
+    database_pool: str = "queue"
+    # Optional direct/session connection for migrations and seeding (transaction poolers break DDL batches).
+    migration_database_url: str = ""
 
     # No default on purpose: a guessable signing key would let anyone forge tokens.
     jwt_secret_key: str = Field(min_length=32)

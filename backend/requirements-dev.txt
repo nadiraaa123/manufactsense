@@ -1,0 +1,5 @@
+# Everything needed to train the model, run the tests and lint.
+-r requirements.txt
+xgboost==3.4.1
+pytest==9.2.0
+ruff==0.17.6

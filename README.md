@@ -128,7 +128,7 @@ sudo -u postgres psql -c "CREATE ROLE manusense LOGIN PASSWORD 'manusense';" -c 
 ```bash
 cd backend
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # runtime + XGBoost (training), pytest, ruff
 python -m scripts.bootstrap
 ```
 
@@ -166,6 +166,8 @@ Backend (`backend/.env`; template at [backend/.env.example](backend/.env.example
 | Variable | Default | Notes |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://manusense:manusense@localhost:5432/manusense` | SQLAlchemy URL |
+| `DATABASE_POOL` | `queue` | `null` for serverless hosting behind a transaction pooler (no pool, no prepared statements) |
+| `MIGRATION_DATABASE_URL` | empty | Direct or session connection used by `scripts.deploy_build`; also used by Alembic when set |
 | `JWT_SECRET_KEY` | none (required) | At least 32 characters. Placeholder values are rejected at start-up. `python -m scripts.init_env` generates one. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated |
@@ -333,7 +335,7 @@ backend/
     ml/                features, training, inference, anomaly detection, artifacts/
     data_generation/   deterministic synthetic plant
   alembic/             migrations
-  scripts/             init_env, bootstrap, seed, train_model, score
+  scripts/             init_env, bootstrap, seed, train_model, register_model, score, deploy_build
   tests/
   data/raw/            AI4I 2020 CSV (+ README with provenance)
 frontend/
@@ -344,12 +346,7 @@ frontend/
 docs/                  architecture, schema, API, ML methodology, screenshots
 ```
 
-**Free hosting (untested).** One option uses free tiers: Postgres on Neon or Supabase, the API on a container host's free tier, and the frontend on Vercel's hobby plan. Before trying it:
-
-- Set `NEXT_PUBLIC_API_URL` and `CORS_ORIGINS`.
-- Set a strong `JWT_SECRET_KEY`, set `DEMO_USER_PASSWORD`, and set `NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=false`.
-- Run `alembic upgrade head`, the seed, training and scoring once.
-- Free API instances often have 512 MB RAM and sleep when idle. The model artifact (about 7 MB) loads lazily, but pandas, scikit-learn and XGBoost together approach that limit. This was **not** verified, and free-tier terms change often.
+**Hosting.** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) describes a free-tier setup: Supabase Postgres, the API as a Vercel Python function, and the frontend on Vercel. The build step migrates and, on an empty database, seeds and scores automatically using the committed model. That guide lists the limitations: the free database pauses when idle, cold starts, and a writable public demo.
 
 A `docker-compose.yml` is not included because Docker could not be run in the development environment to test one.
 

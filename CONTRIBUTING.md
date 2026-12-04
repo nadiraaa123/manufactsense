@@ -16,7 +16,7 @@ Follow **Quick start** in the [README](README.md#6-quick-start). In short:
 
 ```bash
 cd backend && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python -m scripts.bootstrap          # .env, migrations, seed, train, score
 uvicorn app.main:app --reload --port 8000
 ```

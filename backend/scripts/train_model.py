@@ -6,12 +6,13 @@ import logging
 import sys
 
 import pandas as pd
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.ml.registry import register_report
 from app.ml.training.train_failure_model import train
-from app.models import MLModel, SourceObservation
+from app.models import SourceObservation
 from app.services.data_import.ai4i import load_ai4i
 
 
@@ -30,17 +31,8 @@ def main() -> int:
         df = load_training_frame(db)
         result = train(df, settings.artifacts_dir)
         report = result.report
-        db.execute(update(MLModel).values(is_active=False))
-        for key, res in report["models"].items():
-            if res["feature_set"] != "engineered":
-                continue
-            db.add(MLModel(
-                name="Machine failure risk", version=report["version"], algorithm=res["algorithm"],
-                artifact_path=str(result.artifact_path.relative_to(settings.artifacts_dir.parent.parent.parent)) if key == result.best_name else "",
-                metrics={"cv": res["cv"], "test": res["test"], "test_at_0_5": res["test_at_0_5"]},
-                params={"features": res["features"]}, decision_threshold=res["cv"]["threshold"],
-                is_active=key == result.best_name,
-            ))
+        register_report(db, report, result.best_name,
+                        str(result.artifact_path.relative_to(settings.artifacts_dir.parent.parent.parent)))
         db.commit()
     print(f"\nSelected model: {result.best_name}")
     print(f"{'model':38} {'cv_f2':>7} {'test_prec':>9} {'test_rec':>8} {'test_f1':>7} {'roc_auc':>7} {'pr_auc':>7} thr")

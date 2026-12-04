@@ -131,3 +131,15 @@ def test_settings_reject_placeholder_and_short_jwt_secrets(monkeypatch):
             Settings(_env_file=None)
     monkeypatch.setenv("JWT_SECRET_KEY", "k" * 40)
     assert Settings(_env_file=None).jwt_secret_key == "k" * 40
+
+
+def test_pyproject_dependencies_match_requirements():
+    """Vercel installs from pyproject.toml, local setups from requirements.txt; they must not drift."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"]
+    reqs = [ln.strip() for ln in (root / "requirements.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    assert sorted(pyproject) == sorted(reqs)
+    assert not any(r.startswith(("xgboost", "pytest", "ruff")) for r in reqs), "dev-only packages belong in requirements-dev.txt"

@@ -13,7 +13,9 @@ if config.config_file_name is not None:
 
 # The DB URL comes from app settings (env/.env) unless explicitly overridden.
 if not config.get_main_option("sqlalchemy.url"):
-    config.set_main_option("sqlalchemy.url", get_settings().database_url)
+    _s = get_settings()
+    # configparser treats % as interpolation, so escape it (URL-encoded passwords contain %).
+    config.set_main_option("sqlalchemy.url", (_s.migration_database_url or _s.database_url).replace("%", "%%"))
 target_metadata = Base.metadata
 
 

@@ -14,8 +14,10 @@ htmlcov/
 .env.*.local
 !.env.example
 
-# ML artifacts (reproducible via `python -m scripts.train_model`); reports are kept
+# ML artifacts: only the deployed model (failure_model.joblib) is committed, so a deployment serves
+# exactly the model documented in failure_model_report.json. Other experiments stay local.
 backend/app/ml/artifacts/*.joblib
+!backend/app/ml/artifacts/failure_model.joblib
 
 # Node / Next.js
 node_modules/
