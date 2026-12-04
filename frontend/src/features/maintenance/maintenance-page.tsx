@@ -2,7 +2,7 @@
 
 import { Loader2, RefreshCw } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { KpiCard } from "@/components/shared/kpi-card";
@@ -31,12 +31,8 @@ export function MaintenancePage() {
   const { can } = useAuth();
   const preds = useApi<{ model: ModelInfo | null; rows: PredictionRow[]; disclaimer?: string; message?: string }>("/maintenance/predictions");
   const report = useApi<Report>(tab === "model" ? "/maintenance/model" : null);
-  const [selected, setSelected] = useState<PredictionRow | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [rescoring, setRescoring] = useState(false);
-
-  useEffect(() => {
-    if (preds.data?.rows.length && !selected) setSelected(preds.data.rows[0]);
-  }, [preds.data, selected]);
 
   function changeTab(v: string) {
     setTab(v as Tab);
@@ -50,7 +46,6 @@ export function MaintenancePage() {
     try {
       await api.post("/maintenance/rescore");
       toast.success("Predictions, anomalies and statuses refreshed");
-      setSelected(null);
       preds.reload();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -60,6 +55,7 @@ export function MaintenancePage() {
   }
 
   const rows = preds.data?.rows ?? [];
+  const selected = rows.find((r) => r.machine_id === selectedId) ?? rows[0] ?? null;
   const count = (lvl: string) => rows.filter((r) => r.risk_level === lvl).length;
   const model = preds.data?.model;
 
@@ -87,7 +83,7 @@ export function MaintenancePage() {
               <TabsTrigger value="model">Model &amp; methodology</TabsTrigger>
               <TabsTrigger value="what-if">What-if</TabsTrigger>
             </TabsList>
-            <TabsContent value="risk"><RiskOverview rows={rows} disclaimer={preds.data.disclaimer ?? ""} selected={selected} onSelect={setSelected} /></TabsContent>
+            <TabsContent value="risk"><RiskOverview rows={rows} disclaimer={preds.data.disclaimer ?? ""} selected={selected} onSelect={(r) => setSelectedId(r.machine_id)} /></TabsContent>
             <TabsContent value="anomalies"><AnomaliesPanel /></TabsContent>
             <TabsContent value="model">{report.error ? <ErrorState message={report.error} onRetry={report.reload} /> : !report.data ? <PageSkeleton /> : <ModelReport data={report.data} />}</TabsContent>
             <TabsContent value="what-if"><WhatIf /></TabsContent>

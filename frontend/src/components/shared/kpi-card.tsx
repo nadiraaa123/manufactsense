@@ -2,7 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import Link from "next/link";
 
 import { InfoTip } from "@/components/ui/info-tip";
-import { fmtChange } from "@/lib/format";
+import { fmtChange, roundTo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Comparison } from "@/types/api";
 
@@ -25,7 +25,7 @@ export function KpiCard({ label, value, comparison, higherIsBetter = true, info,
   if (comparison && comparison.current != null && comparison.previous != null) {
     const diff = comparison.current - comparison.previous;
     direction = Math.abs(diff) < 1e-9 ? "flat" : diff > 0 ? "up" : "down";
-    delta = pointChange ? `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(1)} pts` : fmtChange(comparison.change);
+    delta = pointChange ? `${diff > 0 ? "+" : ""}${roundTo(diff * 100, 1).toFixed(1)} pts` : fmtChange(comparison.change);
   }
   const good = higherIsBetter == null || direction === "flat" ? null : (direction === "up") === higherIsBetter;
   const Icon = direction === "up" ? ArrowUpRight : direction === "down" ? ArrowDownRight : Minus;

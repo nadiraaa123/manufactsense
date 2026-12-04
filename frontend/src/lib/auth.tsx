@@ -23,12 +23,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthState["status"]>("loading");
 
   useEffect(() => {
-    if (!tokenStore.get()) {
-      setStatus("anonymous");
-      return;
-    }
-    api
-      .get<User>("/auth/me")
+    // The token lives in localStorage, so the session can only be resolved in the browser.
+    const session = tokenStore.get() ? api.get<User>("/auth/me") : Promise.reject(new Error("no token"));
+    session
       .then((r) => {
         setUser(r.data);
         setStatus("authenticated");
