@@ -9,8 +9,20 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes import (
-    anomalies, assistant, auth, dashboard, data, energy, machines, maintenance, meta, notifications, production, quality,
-    reports, settings,
+    anomalies,
+    assistant,
+    auth,
+    dashboard,
+    data,
+    energy,
+    machines,
+    maintenance,
+    meta,
+    notifications,
+    production,
+    quality,
+    reports,
+    settings,
 )
 from app.core.config import get_settings
 from app.core.database import engine

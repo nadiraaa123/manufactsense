@@ -36,7 +36,7 @@ def run_predictions(db: Session, predictor: FailurePredictor, model_row: MLModel
                   "rotational_speed_rpm": int(reading.rotational_speed_rpm), "torque_nm": float(reading.torque_nm),
                   "tool_wear_min": int(reading.tool_wear_min)})
     records = []
-    for (reading, _), result in zip(rows, predictor.predict_many(inputs)):
+    for (reading, _), result in zip(rows, predictor.predict_many(inputs), strict=True):
         records.append(Prediction(machine_id=reading.machine_id, model_id=model_row.id, reading_id=reading.id,
                                   predicted_at=reading.recorded_at, probability=result.probability,
                                   risk_level=result.risk_level, contributing_factors=result.contributing_factors,

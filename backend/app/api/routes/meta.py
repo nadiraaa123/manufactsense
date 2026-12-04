@@ -21,7 +21,7 @@ def context(db: DbSession, user: CurrentUser) -> dict:
         "organization": {"id": org.id, "name": org.name, "is_demo": org.is_demo} if org else None,
         "facilities": [{"id": f.id, "code": f.code, "name": f.name, "currency": f.currency,
                         "electricity_price_per_kwh": float(f.electricity_price_per_kwh)} for f in facilities],
-        "lines": [{"id": l.id, "code": l.code, "name": l.name, "description": l.description} for l in lines],
+        "lines": [{"id": ln.id, "code": ln.code, "name": ln.name, "description": ln.description} for ln in lines],
         "machines": [{"id": m.id, "code": m.code, "name": m.name, "line_id": m.line_id, "status": m.status} for m in machines],
         "categories": categories,
         "data_range": {"start": lo.isoformat() if lo else None, "end": hi.isoformat() if hi else None},

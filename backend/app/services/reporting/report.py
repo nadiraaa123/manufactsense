@@ -140,9 +140,9 @@ def render_pdf(r: dict) -> bytes:
             story.append(Paragraph("• " + s, body))
     story.append(Paragraph("Performance by production line", h2))
     rows = [["Line", "Units", "Target", "OEE", "Avail.", "Perf.", "Quality"]]
-    for l in r["by_line"]:
-        rows.append([l["label"], fmt(l["actual_units"], "int"), fmt(l["target_units"], "int"), fmt(l["oee"], "pct"),
-                     fmt(l["availability"], "pct"), fmt(l["performance"], "pct"), fmt(l["quality"], "pct")])
+    for ln in r["by_line"]:
+        rows.append([ln["label"], fmt(ln["actual_units"], "int"), fmt(ln["target_units"], "int"), fmt(ln["oee"], "pct"),
+                     fmt(ln["availability"], "pct"), fmt(ln["performance"], "pct"), fmt(ln["quality"], "pct")])
     story.append(table(rows, [58 * mm, 22 * mm, 22 * mm, 17 * mm, 17 * mm, 17 * mm, 17 * mm]))
     story.append(Paragraph("Downtime by reason", h2))
     rows = [["Reason", "Minutes", "Share", "Shifts affected"]] + [[d["reason"].replace("_", " ").title(), fmt(d["minutes"], "int"),

@@ -10,7 +10,6 @@ Ratios are computed from summed components over the selection (not averages of p
 """
 from __future__ import annotations
 
-
 from sqlalchemy import Select, and_, func, literal, select
 from sqlalchemy.orm import Session
 

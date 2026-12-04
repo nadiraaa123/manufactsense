@@ -28,8 +28,16 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
-    accuracy_score, average_precision_score, confusion_matrix, f1_score, fbeta_score, precision_recall_curve,
-    precision_score, recall_score, roc_auc_score, roc_curve,
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    fbeta_score,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 from sklearn.pipeline import Pipeline
@@ -171,7 +179,7 @@ def train(df: pd.DataFrame, artifacts_dir: Path, dataset_label: str = "AI4I 2020
                                   random_state=SEED, n_jobs=1)
     importance = sorted(
         [{"feature": c, "label": FEATURE_LABELS[c], "importance": round(float(m), 4), "std": round(float(s), 4)}
-         for c, m, s in zip(columns, perm.importances_mean, perm.importances_std)],
+         for c, m, s in zip(columns, perm.importances_mean, perm.importances_std, strict=True)],
         key=lambda r: r["importance"], reverse=True)
 
     data_hash = hashlib.sha256(pd.util.hash_pandas_object(df.drop(columns=[], errors="ignore"), index=False).values.tobytes()).hexdigest()[:16]

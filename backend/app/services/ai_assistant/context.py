@@ -119,8 +119,8 @@ def production_change(db: Session, question: str) -> Context:
     for comp in ("availability", "performance", "quality", "oee"):
         ctx.fact(comp.upper() if comp == "oee" else comp.title(), f"{_pct(cur_k[comp])} vs {_pct(prev_k[comp])}", "calculated")
     ctx.fact("Downtime", f"{int(cur_k['downtime_minutes']):,} min vs {int(prev_k['downtime_minutes']):,} min", "production_records")
-    cur_losses = {l["reason"]: l["minutes"] for l in prod.downtime_losses(db, f)}
-    prev_losses = {l["reason"]: l["minutes"] for l in prod.downtime_losses(db, prev)}
+    cur_losses = {x["reason"]: x["minutes"] for x in prod.downtime_losses(db, f)}
+    prev_losses = {x["reason"]: x["minutes"] for x in prod.downtime_losses(db, prev)}
     deltas = sorted(((r, cur_losses.get(r, 0) - prev_losses.get(r, 0)) for r in set(cur_losses) | set(prev_losses)), key=lambda x: x[1], reverse=True)
     for r, d in deltas[:2]:
         if d > 0:
@@ -224,7 +224,7 @@ def energy_comparison(db: Session, question: str) -> Context:
     lines = find_lines(db, question)
     rows = energy.by_dimension(db, f, "line")
     if lines:
-        codes = {l.code for l in lines}
+        codes = {ln.code for ln in lines}
         rows = [r for r in rows if r["key"] in codes] or rows
     ctx = Context("energy_comparison", "Energy comparison", _period(f, label))
     for r in rows:
@@ -246,8 +246,8 @@ def downtime_causes(db: Session, question: str) -> Context:
     f, label = resolve_period(db, question)
     losses = prod.downtime_losses(db, f)
     ctx = Context("downtime_causes", "Downtime causes", _period(f, label))
-    for l in losses[:5]:
-        ctx.fact(l["reason"].replace("_", " ").title(), f"{l['minutes']:,} min ({l['share']:.0%}, {l['shifts']} shifts)", "production_records")
+    for loss in losses[:5]:
+        ctx.fact(loss["reason"].replace("_", " ").title(), f"{loss['minutes']:,} min ({loss['share']:.0%}, {loss['shifts']} shifts)", "production_records")
     if losses:
         ctx.answer = f"The largest downtime cause over {label} was {losses[0]['reason'].replace('_', ' ')} at {losses[0]['minutes']:,} minutes ({losses[0]['share']:.0%})."
     ctx.recommendations = ["Target the top downtime reason first; minor stops usually respond to standard work and quick changeover practices."]

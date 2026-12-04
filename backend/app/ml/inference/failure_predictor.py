@@ -70,7 +70,7 @@ class FailurePredictor:
                 variants.append(alt)
         alt_probs = self.predict_proba(pd.DataFrame(variants)) if variants else []
         out, k = [], 0
-        for record, p in zip(records, base):
+        for record, p in zip(records, base, strict=True):
             factors = []
             for col in NUMERIC_RAW:
                 factors.append({
@@ -90,7 +90,7 @@ class FailurePredictor:
         feats = build_features(raw)
         explanations = self.explain_batch(records, probs)
         results = []
-        for i, (record, prob, factors) in enumerate(zip(records, probs, explanations)):
+        for i, (record, prob, factors) in enumerate(zip(records, probs, explanations, strict=True)):
             row = feats.iloc[i]
             out_of_range = [c for c, (lo, hi) in self.training_ranges.items() if not lo <= row[c] <= hi]
             level = risk_level(prob, self.threshold)

@@ -7,7 +7,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    DatasetImport, EnergyRecord, Machine, MachineReading, MaintenanceRecord, Product, ProductionRecord, QualityInspection,
+    DatasetImport,
+    EnergyRecord,
+    Machine,
+    MachineReading,
+    MaintenanceRecord,
+    Product,
+    ProductionRecord,
+    QualityInspection,
 )
 from app.services.data_import.schemas import ENTITIES, EntitySchema
 from app.services.data_import.validator import to_json_rows, validate

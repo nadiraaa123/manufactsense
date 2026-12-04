@@ -91,7 +91,7 @@ def generate(seed: int = 42, start: date = cfg.PERIOD_START, end: date = cfg.PER
     days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     products = {p["sku"]: p for p in cfg.PRODUCTS}
 
-    for m_index, spec in enumerate(cfg.MACHINES):
+    for spec in cfg.MACHINES:
         wear = float(rng.uniform(0, 120))
         tool_life = float(rng.uniform(200, 240))
         change_at = float(rng.normal(185, 10))
@@ -233,7 +233,7 @@ def generate(seed: int = 42, start: date = cfg.PERIOD_START, end: date = cfg.PER
                 out.production.append(_production_row(spec, day, shift, products, rng, downtime, reason, actual, actual - defective))
                 out.inspections.append({"inspected_units": actual, "defective_units": defective, "reworked_units": reworked,
                                         "inspector": cfg.INSPECTORS[shift - 1],
-                                        "defects": {c: int(n) for c, n in zip(DEFECT_CATEGORIES, counts) if n > 0}})
+                                        "defects": {c: int(n) for c, n in zip(DEFECT_CATEGORIES, counts, strict=True) if n > 0}})
 
                 power_kw = torque * rpm * 2 * math.pi / 60 / 1000
                 cutting_kw = power_kw * 1.35 + spec.rated_kw * 0.25

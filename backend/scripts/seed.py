@@ -16,8 +16,20 @@ from app.core.security import hash_password
 from app.data_generation import plant_config as cfg
 from app.data_generation.synthetic import generate
 from app.models import (
-    EnergyRecord, Facility, Machine, MachineEvent, MachineReading, MaintenanceRecord, Organization, Product,
-    ProductionLine, ProductionRecord, QualityDefect, QualityInspection, SourceObservation, User,
+    EnergyRecord,
+    Facility,
+    Machine,
+    MachineEvent,
+    MachineReading,
+    MaintenanceRecord,
+    Organization,
+    Product,
+    ProductionLine,
+    ProductionRecord,
+    QualityDefect,
+    QualityInspection,
+    SourceObservation,
+    User,
 )
 from app.services.data_import.ai4i import load_ai4i
 
@@ -103,12 +115,12 @@ def seed_synthetic(db: Session, ids: dict, seed: int) -> dict:
 
     insp_rows = [{"production_record_id": pid, "inspected_units": i["inspected_units"], "defective_units": i["defective_units"],
                   "reworked_units": i["reworked_units"], "inspector": i["inspector"], "source": "synthetic"}
-                 for pid, i in zip(prod_ids, data.inspections) if i["inspected_units"] > 0]
+                 for pid, i in zip(prod_ids, data.inspections, strict=True) if i["inspected_units"] > 0]
     with_defects = [i for i in data.inspections if i["inspected_units"] > 0]
     result = db.execute(insert(QualityInspection).returning(QualityInspection.id, sort_by_parameter_order=True), insp_rows)
     insp_ids = [row[0] for row in result]
     defect_rows = [{"inspection_id": iid, "category": cat, "quantity": qty}
-                   for iid, i in zip(insp_ids, with_defects) for cat, qty in i["defects"].items()]
+                   for iid, i in zip(insp_ids, with_defects, strict=True) for cat, qty in i["defects"].items()]
     chunked_insert(db, QualityDefect, defect_rows)
 
     def with_machine(rows):

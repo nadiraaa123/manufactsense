@@ -22,5 +22,6 @@ joblib==1.6.0
 # Reporting / HTTP
 reportlab==5.1.3
 httpx==0.29.0
-# Testing
+# Testing / linting
 pytest==9.2.0
+ruff==0.17.6
