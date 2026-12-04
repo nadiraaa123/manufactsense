@@ -51,7 +51,22 @@ export function errorMessage(err: unknown): string {
 
 /** Download a file endpoint (keeps the bearer token, which a plain <a href> cannot send). */
 export async function downloadFile(path: string, params: Record<string, unknown> = {}): Promise<void> {
-  const res = await api.get(path, { params, responseType: "blob" });
+  let res;
+  try {
+    res = await api.get(path, { params, responseType: "blob" });
+  } catch (err) {
+    // Error bodies arrive as Blobs with responseType "blob"; decode so the API's message is shown.
+    const data = (err as { response?: { data?: unknown } }).response?.data;
+    if (data instanceof Blob) {
+      try {
+        const body = JSON.parse(await data.text()) as { detail?: unknown };
+        if (typeof body.detail === "string") throw new Error(body.detail);
+      } catch (inner) {
+        if (inner instanceof Error && !(inner instanceof SyntaxError)) throw inner;
+      }
+    }
+    throw err;
+  }
   const disposition = String(res.headers["content-disposition"] ?? "");
   const match = /filename="?([^";]+)"?/.exec(disposition);
   const url = URL.createObjectURL(res.data as Blob);

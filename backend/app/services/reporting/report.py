@@ -12,7 +12,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import AnomalyEvent, MaintenanceRecord, Organization
+from app.models import AnomalyEvent, Machine, MaintenanceRecord, Organization
 from app.services.ai_assistant.context import _latest_risks
 from app.services.analytics import energy, quality
 from app.services.analytics import production as prod
@@ -23,12 +23,19 @@ def build_report(db: Session, f: AnalyticsFilter) -> dict:
     cur, prev = prod.kpis(db, f), prod.kpis(db, f.previous())
     q = quality.summary(db, f)
     e = energy.summary(db, f)
-    maint = db.execute(select(MaintenanceRecord.maintenance_type, func.count(), func.coalesce(func.sum(MaintenanceRecord.downtime_minutes), 0),
-                              func.coalesce(func.sum(MaintenanceRecord.cost), 0))
-                       .where(func.date(MaintenanceRecord.started_at).between(f.start, f.end))
+    def scoped(stmt, machine_col):
+        if f.machine_id:
+            stmt = stmt.where(machine_col == f.machine_id)
+        if f.line_id:
+            stmt = stmt.where(machine_col.in_(select(Machine.id).where(Machine.line_id == f.line_id)))
+        return stmt
+
+    maint = db.execute(scoped(select(MaintenanceRecord.maintenance_type, func.count(), func.coalesce(func.sum(MaintenanceRecord.downtime_minutes), 0),
+                                     func.coalesce(func.sum(MaintenanceRecord.cost), 0))
+                              .where(func.date(MaintenanceRecord.started_at).between(f.start, f.end)), MaintenanceRecord.machine_id)
                        .group_by(MaintenanceRecord.maintenance_type)).all()
-    anomalies = db.execute(select(AnomalyEvent.domain, func.count()).where(func.date(AnomalyEvent.observed_at).between(f.start, f.end))
-                           .group_by(AnomalyEvent.domain)).all()
+    anomalies = db.execute(scoped(select(AnomalyEvent.domain, func.count()).where(func.date(AnomalyEvent.observed_at).between(f.start, f.end)),
+                                  AnomalyEvent.machine_id).group_by(AnomalyEvent.domain)).all()
     org = db.execute(select(Organization).order_by(Organization.id)).scalars().first()
     kpi_rows = [
         ("Units produced", cur["actual_units"], prev["actual_units"], "int"),
@@ -56,7 +63,9 @@ def build_report(db: Session, f: AnalyticsFilter) -> dict:
         "maintenance": [{"type": t, "jobs": int(n), "downtime_minutes": int(d), "cost": float(c)} for t, n, d, c in maint],
         "anomalies": [{"domain": d, "count": int(n)} for d, n in anomalies],
         "risks": [{"machine": m.code, "name": m.name, "status": m.status, "risk_level": p.risk_level, "probability": p.probability,
-                   "recommended_action": p.recommended_action} for p, m in _latest_risks(db)],
+                   "recommended_action": p.recommended_action} for p, m in _latest_risks(db)
+                  if (p.risk_level != "low" or m.status != "normal")
+                  and (not f.line_id or m.line_id == f.line_id) and (not f.machine_id or m.id == f.machine_id)],
         "insights": prod.interpret(cur, prev, f),
         "data_note": "Operational data are synthetic demo records generated with a fixed seed. Failure-risk scores come from a model "
                      "trained on the public AI4I 2020 dataset and are estimates, not confirmed failures.",
@@ -69,10 +78,19 @@ def fmt(v, kind: str) -> str:
     return {"int": f"{v:,.0f}", "pct": f"{v:.1%}", "pct2": f"{v:.2%}", "f3": f"{v:.3f}"}.get(kind, str(v))
 
 
+def change_label(k: dict) -> str:
+    """Rates change in percentage points; counts and totals change in relative %."""
+    if k["current"] is None or k["previous"] is None:
+        return "—"
+    if k["format"].startswith("pct"):
+        return f"{(k['current'] - k['previous']) * 100:+.1f} pts"
+    return f"{k['change']:+.1%}" if k["change"] is not None else "—"
+
+
 def report_sheets(r: dict) -> dict[str, list[dict]]:
     return {
         "KPIs": [{"metric": k["metric"], "current": k["current"], "previous": k["previous"],
-                  "change_pct": round(k["change"] * 100, 2) if k["change"] is not None else None} for k in r["kpis"]],
+                  "change": change_label(k)} for k in r["kpis"]],
         "By line": [{k: row[k] for k in ("label", "actual_units", "target_units", "target_achievement", "oee", "availability",
                                           "performance", "quality", "downtime_minutes")} for row in r["by_line"]],
         "By machine": [{k: row[k] for k in ("label", "actual_units", "target_units", "oee", "availability", "performance",
@@ -114,8 +132,7 @@ def render_pdf(r: dict) -> bytes:
     story.append(Paragraph("Key indicators", h2))
     rows = [["Metric", "Current", "Previous", "Change"]]
     for k in r["kpis"]:
-        rows.append([k["metric"], fmt(k["current"], k["format"]), fmt(k["previous"], k["format"]),
-                     f"{k['change']:+.1%}" if k["change"] is not None else "—"])
+        rows.append([k["metric"], fmt(k["current"], k["format"]), fmt(k["previous"], k["format"]), change_label(k)])
     story.append(table(rows, [70 * mm, 35 * mm, 35 * mm, 30 * mm]))
     if r["insights"]:
         story.append(Paragraph("Summary", h2))

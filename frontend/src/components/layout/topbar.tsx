@@ -19,13 +19,13 @@ export function FacilitySelector() {
     <div className="flex min-w-0 items-center gap-2">
       <Building2 className="size-4 shrink-0 text-muted" aria-hidden />
       <label htmlFor="facility" className="sr-only">Facility</label>
-      <Select id="facility" className="h-8 w-auto max-w-[15rem] truncate border-transparent bg-transparent pl-1 text-[13px] font-medium hover:bg-subtle" value={facility?.id ?? ""} onChange={() => undefined}>
+      <Select id="facility" className="hidden h-8 w-auto max-w-[15rem] truncate sm:block border-transparent bg-transparent pl-1 text-[13px] font-medium hover:bg-subtle" value={facility?.id ?? ""} onChange={() => undefined}>
         {context?.facilities.map((f) => (
           <option key={f.id} value={f.id}>{context.organization?.name} · {f.name}</option>
         ))}
       </Select>
       {context?.organization?.is_demo && (
-        <Badge tone="warn" className="hidden sm:inline-flex" title="All operational data in this environment is synthetic">DEMO DATA</Badge>
+        <Badge tone="warn" title="All operational data in this environment is synthetic">DEMO<span className="hidden sm:inline">&nbsp;DATA</span></Badge>
       )}
     </div>
   );
