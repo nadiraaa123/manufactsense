@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ML artifacts (reproducible via `python -m scripts.train_model`); reports are kept
+backend/app/ml/artifacts/*.joblib
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.log
