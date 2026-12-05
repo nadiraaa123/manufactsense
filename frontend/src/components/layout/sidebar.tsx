@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,10 +11,7 @@ import { cn } from "@/lib/utils";
 export function Logo() {
   return (
     <div className="flex items-center gap-2">
-      <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-        <rect width="24" height="24" rx="5" fill="var(--color-ink)" />
-        <path d="M6 16.5V8l6 5 6-5v8.5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Image src="/logo.png" alt="" width={32} height={32} className="size-8" unoptimized priority />
       <span className="text-[15px] font-semibold tracking-tight text-ink">ManuSense</span>
     </div>
   );
