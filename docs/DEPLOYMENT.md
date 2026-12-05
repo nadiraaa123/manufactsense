@@ -27,6 +27,7 @@ The model is **not** retrained on Vercel. Training needs XGBoost, which would pu
 
    ```sql
    create role manusense_app login password '<random-password>';
+   grant manusense_app to postgres;  -- PostgreSQL 16+: required before giving the role a schema
    create schema manusense authorization manusense_app;
    alter role manusense_app set search_path = manusense;
    ```
