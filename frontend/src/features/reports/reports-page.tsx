@@ -37,18 +37,16 @@ export function ReportsPage() {
 
   return (
     <div>
-      <PageHeader title="Reports & insights" description="A period summary of production, quality, energy, maintenance and risk — the same content as the exported reports."
-        actions={<>
-          <ExportButton path="/reports/export" params={params} format="pdf" label="PDF report" />
-          <ExportButton path="/reports/export" params={params} format="xlsx" label="Excel workbook" />
-          <ExportButton path="/reports/export" params={params} format="csv" label="CSV (KPIs)" />
-        </>} />
+      <PageHeader title="Reports & insights" description="A period summary of production, quality, energy, maintenance and risk — the same content as the exported reports. Downloads use the filters selected above." />
       {error ? <ErrorState message={error} onRetry={reload} /> : !data ? <PageSkeleton /> : (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-3">
-            <FormatCard icon={<FileText />} title="PDF report" text="Printable summary with KPIs, line table, downtime, maintenance, risks and data notes." />
-            <FormatCard icon={<FileSpreadsheet />} title="Excel workbook" text="One sheet per section, including machine-level detail, for further analysis." />
-            <FormatCard icon={<Table2 />} title="CSV" text="Headline KPIs with previous-period comparison, for import into other tools." />
+            <FormatCard icon={<FileText />} title="PDF report" text="Printable summary with KPIs, line table, downtime, maintenance, risks and data notes."
+              action={<ExportButton path="/reports/export" params={params} format="pdf" label="Download PDF" />} />
+            <FormatCard icon={<FileSpreadsheet />} title="Excel workbook" text="One sheet per section, including machine-level detail, for further analysis."
+              action={<ExportButton path="/reports/export" params={params} format="xlsx" label="Download Excel" />} />
+            <FormatCard icon={<Table2 />} title="CSV (KPIs)" text="Headline KPIs with previous-period comparison, for import into other tools."
+              action={<ExportButton path="/reports/export" params={params} format="csv" label="Download CSV" />} />
           </div>
 
           <Card>
@@ -115,11 +113,17 @@ export function ReportsPage() {
   );
 }
 
-function FormatCard({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function FormatCard({ icon, title, text, action }: { icon: React.ReactNode; title: string; text: string; action: React.ReactNode }) {
   return (
-    <Card><CardBody className="flex gap-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent [&_svg]:size-4.5">{icon}</span>
-      <div><p className="text-sm font-medium text-ink">{title}</p><p className="mt-0.5 text-xs text-muted">{text}</p></div>
-    </CardBody></Card>
+    <Card className="flex flex-col p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent [&_svg]:size-4.5" aria-hidden>{icon}</span>
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium text-ink">{title}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{text}</p>
+        </div>
+      </div>
+      <div className="mt-auto pt-4">{action}</div>
+    </Card>
   );
 }
